@@ -5,6 +5,12 @@ on:
     branches:
       - master
   workflow_dispatch:
+    inputs:
+      confirm_live_deploy:
+        description: Confirm that this run will replace the live site with the selected ref
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -15,7 +21,7 @@ concurrency:
 
 jobs:
   build-and-deploy:
-    if: github.ref == 'refs/heads/master'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/master') || (github.event_name == 'workflow_dispatch' && inputs.confirm_live_deploy)
     runs-on: ubuntu-latest
 
     steps:
