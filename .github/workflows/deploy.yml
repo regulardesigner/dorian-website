@@ -1,0 +1,70 @@
+name: Build and deploy to GitHub Pages
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: yarn
+
+      - name: Verify EmailJS secrets are configured
+        env:
+          VUE_APP_EMAIL_SERVICE: ${{ secrets.VUE_APP_EMAIL_SERVICE }}
+          VUE_APP_EMAIL_TEMPLATE: ${{ secrets.VUE_APP_EMAIL_TEMPLATE }}
+          VUE_APP_EMAIL_PUBLICKEY: ${{ secrets.VUE_APP_EMAIL_PUBLICKEY }}
+        run: |
+          missing=0
+          if [ -z "$VUE_APP_EMAIL_SERVICE" ]; then
+            echo "::error::Repository secret VUE_APP_EMAIL_SERVICE is required."
+            missing=1
+          fi
+          if [ -z "$VUE_APP_EMAIL_TEMPLATE" ]; then
+            echo "::error::Repository secret VUE_APP_EMAIL_TEMPLATE is required."
+            missing=1
+          fi
+          if [ -z "$VUE_APP_EMAIL_PUBLICKEY" ]; then
+            echo "::error::Repository secret VUE_APP_EMAIL_PUBLICKEY is required."
+            missing=1
+          fi
+          exit "$missing"
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Build site
+        env:
+          VUE_APP_EMAIL_SERVICE: ${{ secrets.VUE_APP_EMAIL_SERVICE }}
+          VUE_APP_EMAIL_TEMPLATE: ${{ secrets.VUE_APP_EMAIL_TEMPLATE }}
+          VUE_APP_EMAIL_PUBLICKEY: ${{ secrets.VUE_APP_EMAIL_PUBLICKEY }}
+        run: yarn build
+
+      - name: Preserve static assets on GitHub Pages
+        run: touch dist/.nojekyll
+
+      - name: Publish to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: gh-pages
